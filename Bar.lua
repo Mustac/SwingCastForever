@@ -542,6 +542,82 @@ local function showLag(kind, dur)
   bar.lag:Show()
 end
 
+---------------------------------------------------------------------------
+-- icons for swings and shots: by what he holds (one-hand, two-hand, dual wield, wand, bow, gun, crossbow,
+-- thrown). Per kind: the addon's own icon (default), "weapon" = the held weapon's icon, "none", or one he
+-- picked from the game's icons (a file id or path).
+---------------------------------------------------------------------------
+local ICONDIR = MEDIA .. "icons\\"
+S.ICONDIR = ICONDIR
+S.ICON_KINDS = { { "onehand", "One-hand" }, { "twohand", "Two-hand" }, { "dualwield", "Dual wield" }, { "wand", "Wand" },
+  { "bow", "Bow" }, { "gun", "Gun" }, { "crossbow", "Crossbow" }, { "thrown", "Thrown" } }
+local MELEE_KIND = { onehand = true, twohand = true, dualwield = true }
+local RANGED_SUB = { [2] = "bow", [3] = "gun", [18] = "crossbow", [19] = "wand", [16] = "thrown" }
+local SHOT_KIND = { [5019] = "wand", [2480] = "bow", [7918] = "gun", [7919] = "crossbow", [2764] = "thrown" }
+local function itemInfo(id)
+  local f = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  if not f or id == nil then return end
+  local ok, _, _, _, loc, _, cls, sub = pcall(f, id)
+  if not ok then return end
+  if secret(loc) then loc = nil end
+  if secret(cls) then cls = nil end
+  if secret(sub) then sub = nil end
+  return loc, cls, sub
+end
+local function slotItem(slot)
+  if not GetInventoryItemID then return end
+  local ok, id = pcall(GetInventoryItemID, "player", slot)
+  if ok and type(id) == "number" and not secret(id) then return id end
+end
+-- what he holds now (cached until his gear changes): melee kind, ranged kind (nil: none)
+function S.WeaponKinds()
+  if S.wk then return S.wk[1], S.wk[2] end
+  local melee, ranged = "onehand", nil
+  local m, o, r = slotItem(16), slotItem(17), slotItem(18)
+  if m then
+    local loc = itemInfo(m)
+    if loc == "INVTYPE_2HWEAPON" then melee = "twohand" end
+  end
+  if o then
+    local loc, cls = itemInfo(o)
+    if cls == 2 or loc == "INVTYPE_WEAPON" or loc == "INVTYPE_WEAPONOFFHAND" then melee = "dualwield" end
+  end
+  if r then
+    local _, cls, sub = itemInfo(r)
+    if cls == 2 and type(sub) == "number" then ranged = RANGED_SUB[sub] end
+  end
+  S.wk = { melee, ranged }
+  return melee, ranged
+end
+function S.KindIcon(kind)
+  local v = S.DB()["icon_" .. kind]
+  if v == "none" then return nil end
+  if v == "weapon" then
+    if GetInventoryItemTexture then
+      local ok, tex = pcall(GetInventoryItemTexture, "player", MELEE_KIND[kind] and 16 or 18)
+      if ok and tex ~= nil and not secret(tex) then return tex end
+    end
+    return ICONDIR .. kind
+  end
+  if v ~= nil then return v end
+  return ICONDIR .. kind
+end
+function S.MeleeIcon()
+  local m = S.WeaponKinds()
+  return S.KindIcon(m)
+end
+function S.ShotKind()
+  local _, r = S.WeaponKinds()
+  if not r and S.shotID and not secret(S.shotID) then r = SHOT_KIND[S.shotID] end
+  return r or "bow"
+end
+function S.ShotIcon() return S.KindIcon(S.ShotKind()) end
+local function setIcon(icon)
+  local show = S.IconPos() and icon ~= nil
+  if show then show = pcall(bar.icon.SetTexture, bar.icon, icon) end
+  bar.icon:SetShown(show and true or false)
+  inset(bar, show and true or false)
+end
 local function paint(kind, name, icon, col)
   local c = col or S.KindColour(kind)
   if cur then cur.col = c end
@@ -550,10 +626,7 @@ local function paint(kind, name, icon, col)
   S.SetCol(bar, c)
   pcall(bar.name.SetText, bar.name, name or "")
   bar.time:SetText("")
-  local showIcon = S.IconPos() and icon ~= nil
-  if showIcon then showIcon = pcall(bar.icon.SetTexture, bar.icon, icon) end
-  bar.icon:SetShown(showIcon and true or false)
-  inset(bar, showIcon and true or false)
+  setIcon(icon)
   bar:Show()
 end
 -- nothing going on: gone, or (set to stay in combat / always, or unlocked) the empty bar
@@ -604,23 +677,35 @@ function S.QueuedSwing()
     for _, fn in ipairs(fns) do
       for _, arg in ipairs({ name or id, id }) do
         local ok, v = pcall(fn, arg)
-        if ok and not secret(v) and v then return name or "Queued" end
+        if ok and not secret(v) and v then return name or "Queued", id end
       end
     end
   end
   return nil
 end
+function S.SpellIcon(id)
+  if id == nil then return nil end
+  if C_Spell and C_Spell.GetSpellTexture then
+    local ok, t = pcall(C_Spell.GetSpellTexture, id)
+    if ok and t ~= nil and not secret(t) then return t end
+  end
+  if GetSpellTexture then
+    local ok, t = pcall(GetSpellTexture, id)
+    if ok and t ~= nil and not secret(t) then return t end
+  end
+end
 local function checkQueue(now, force)
   if not cur or cur.kind ~= "melee" then return end
   if not force and cur.qAt and now - cur.qAt < 0.1 then return end
   cur.qAt = now
-  local q = S.QueuedSwing()
+  local q, qid = S.QueuedSwing()
   if q ~= cur.queued then
     cur.queued = q
     local c = S.KindColour(q and "queue" or "melee")
     cur.col = c
     S.SetCol(bar, c)
     bar.name:SetText(q or "Melee")
+    setIcon(q and S.SpellIcon(qid) or S.MeleeIcon())
   end
 end
 -- the global cooldown: the game's GCD spell (61304), or a just-cast spell's own cooldown when it's GCD-long
@@ -686,13 +771,13 @@ local function startMelee()
     S.meleeT0 = t0
   end
   cur = { kind = "melee", t0 = t0, dur = dur }
-  paint("melee", "Melee")
+  paint("melee", "Melee", S.MeleeIcon())
 end
 -- after a cast: the wait for the next shot, the next swing, or nothing
 local function afterCast()
   if S.Get("shots") and S.auto and S.lastShot and S.interval then
     cur = { kind = "shot", t0 = S.lastShot, dur = S.interval }
-    paint("shot", S.shotName or "Shoot", S.shotIcon)
+    paint("shot", S.shotName or "Shoot", S.ShotIcon())
   elseif S.Get("melee") and S.melee then
     startMelee()
   else
@@ -794,6 +879,7 @@ local function onUpdate()
       local c = S.KindColour("queue")
       S.SetCol(bar, c)
       bar.name:SetText(spellName(78) or "Heroic Strike")
+      setIcon(S.SpellIcon(78) or 132282)
     end
     if v >= 1 then
       cur.step = (cur.step or 1) + 1
@@ -833,7 +919,9 @@ function S.TestStep(i)
   cur = { kind = "test", t0 = GetTime(), dur = t[4], step = i }
   local col = (t[1] == "cast" or t[1] == "channel") and S.CastColour(t[1], t[2]) or S.KindColour(t[1])
   if bar.sb.ClearTimerDuration then pcall(bar.sb.ClearTimerDuration, bar.sb) end
-  paint(t[1], t[2], t[3], col)
+  local ic = t[3]
+  if t[1] == "shot" then ic = S.ShotIcon() elseif t[1] == "melee" then ic = S.MeleeIcon() end
+  paint(t[1], t[2], ic, col)
   cur.kind, cur.chan, cur.tmelee = "test", t[1] == "channel", t[1] == "melee"
   showLag(t[1], t[4])
   local now = GetTime()
@@ -1071,7 +1159,7 @@ local function onEvent(_, e, unit, a2, spellID)
       S.lastShot, S.interval, S.auto = now, dur, true
       if not busy then
         cur = { kind = "shot", t0 = now, dur = dur }
-        paint("shot", S.shotName or "Shoot", S.shotIcon)
+        paint("shot", S.shotName or "Shoot", S.ShotIcon())
       end
     elseif t == MAIN then
       if not S.Get("melee") then return end
@@ -1080,7 +1168,7 @@ local function onEvent(_, e, unit, a2, spellID)
       if not busy and not liveShot then
         if cur and cur.kind == "shot" then S.auto = false end
         cur = { kind = "melee", t0 = now, dur = dur }
-        paint("melee", "Melee")
+        paint("melee", "Melee", S.MeleeIcon())
         checkQueue(now, true)
       end
     elseif t == OFF then
@@ -1103,6 +1191,12 @@ local function onEvent(_, e, unit, a2, spellID)
     return
   end
   if e == "PLAYER_LEAVE_COMBAT" then S.melee = false checkQueue(GetTime(), true) return end
+  if e == "PLAYER_EQUIPMENT_CHANGED" then
+    S.wk = nil
+    if cur and cur.kind == "melee" and not cur.queued then setIcon(S.MeleeIcon())
+    elseif cur and cur.kind == "shot" then setIcon(S.ShotIcon()) end
+    return
+  end
   if e == "START_AUTOREPEAT_SPELL" then S.auto = true return end
   if e == "STOP_AUTOREPEAT_SPELL" then S.auto, S.lastShot = false, nil return end
   if unit ~= "player" then return end
@@ -1123,6 +1217,7 @@ local function onEvent(_, e, unit, a2, spellID)
     if cur and cur.kind == "channel" then S.CastEnd(false) end
   elseif e == "UNIT_SPELLCAST_SUCCEEDED" then
     if secret(spellID) or not SHOTS[spellID] or not S.Get("shots") then return end
+    S.shotID = spellID
     local okN, n = pcall(C_Spell.GetSpellName, spellID)
     local okT, tex = pcall(C_Spell.GetSpellTexture, spellID)
     if S.swingRanged then -- (the game reports the shots: only the name and icon from here)
@@ -1143,14 +1238,14 @@ local function onEvent(_, e, unit, a2, spellID)
     S.shotIcon = okT and tex or nil
     if not cur or cur.kind == "shot" or cur.kind == "melee" then
       cur = { kind = "shot", t0 = now, dur = S.interval }
-      paint("shot", S.shotName, S.shotIcon)
+      paint("shot", S.shotName, S.ShotIcon())
     end
   end
 end
 ev:SetScript("OnEvent", onEvent)
 ev:RegisterEvent("PLAYER_LOGIN")
 for _, e in ipairs({ "START_AUTOREPEAT_SPELL", "STOP_AUTOREPEAT_SPELL", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
-  "PLAYER_ENTER_COMBAT", "PLAYER_LEAVE_COMBAT", "CURRENT_SPELL_CAST_CHANGED", "ACTIONBAR_UPDATE_STATE", "SPELL_UPDATE_COOLDOWN" }) do pcall(ev.RegisterEvent, ev, e) end
+  "PLAYER_ENTER_COMBAT", "PLAYER_LEAVE_COMBAT", "CURRENT_SPELL_CAST_CHANGED", "ACTIONBAR_UPDATE_STATE", "SPELL_UPDATE_COOLDOWN", "PLAYER_EQUIPMENT_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
 for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_DELAYED",
   "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_SUCCEEDED" }) do
   if not pcall(ev.RegisterUnitEvent, ev, e, "player") then pcall(ev.RegisterEvent, ev, e) end

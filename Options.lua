@@ -25,7 +25,7 @@ local function listOf(t)
   return items
 end
 local PAGES = {
-  { "shows", "Shows" }, { "look", "Look" }, { "colours", "Colours" }, { "text", "Text" }, { "place", "Placing" },
+  { "shows", "Shows" }, { "look", "Look" }, { "colours", "Colours" }, { "text", "Text" }, { "icons", "Icons" }, { "place", "Placing" },
 }
 local function build(pg)
   local L = {}
@@ -99,6 +99,19 @@ local function build(pg)
     num("Font size", "textSize", 6, 30, 1)
     head("Icon")
     cyc("Spell icon", "icon", { { "inL", "Inside, left" }, { "inR", "Inside, right" }, { "outL", "Outside, left" }, { "outR", "Outside, right" }, { "off", "Off" } })
+  elseif pg == "icons" then
+    head("Icons for swings and shots")
+    local m, r = S.WeaponKinds()
+    local names = {}
+    for _, k in ipairs(S.ICON_KINDS) do names[k[1]] = k[2] end
+    L[#L + 1] = { kind = "note", label = "You hold now: " .. names[m] .. (r and (", " .. names[r]) or ""),
+      tip = "It picks the icon by what you have equipped, and changes when you swap weapons." }
+    for _, k in ipairs(S.ICON_KINDS) do
+      L[#L + 1] = { kind = "icon", label = k[2], key = "icon_" .. k[1], ik = k[1],
+        tip = "< > : Swing & Cast's own icon, your weapon's icon, or none. Click the icon or ... to pick any icon of the game." }
+    end
+    head("Where it shows")
+    L[#L + 1] = { kind = "note", label = "Same place as the spell icon (Text tab, Spell icon)." }
   elseif pg == "place" then
     head("Grid")
     tick("Show the grid while unlocked", "gridShow", "Lines over the whole screen while you drag the bar; the middle lines are gold.")
@@ -130,7 +143,18 @@ local function smallButton(parent, text, w, h)
 end
 local function changedLight() S.Apply() if S.UpdatePreview then S.UpdatePreview() end end
 local function changed() S.Apply() if win and win:IsShown() then S.FillPage() end end
+local ICON_MODES = { { nil, "Swing & Cast" }, { "weapon", "Your weapon" }, { "none", "None" } }
+local function iconMode(v)
+  if v == nil then return 1 end
+  if v == "weapon" then return 2 end
+  if v == "none" then return 3 end
+  return 0
+end
 local function valueText(r)
+  if r.kind == "icon" then
+    local i = iconMode(S.DB()[r.key])
+    return i == 0 and "Picked icon" or ICON_MODES[i][2]
+  end
   if r.kind == "preset" then
     local now = S.PresetNow()
     for _, p in ipairs(S.PRESETS) do if p[1] == now then return p[2] end end
@@ -155,7 +179,12 @@ local function colourOf(r)
   return { 0, 0, 0 }
 end
 local function step(r, dir)
-  if r.kind == "preset" then
+  if r.kind == "icon" then
+    local i = iconMode(S.DB()[r.key])
+    if i == 0 then i = dir > 0 and 0 or 2 end
+    i = (i - 1 + dir) % #ICON_MODES + 1
+    S.DB()[r.key] = ICON_MODES[i][1]
+  elseif r.kind == "preset" then
     local now, at = S.PresetNow(), 0
     for i, p in ipairs(S.PRESETS) do if p[1] == now then at = i end end
     if at == 0 and dir < 0 then at = 1 end
@@ -282,6 +311,11 @@ local function fillRow(row, r)
   row.label:SetText(r.label) row.label:Show()
   row.label:ClearAllPoints()
   row.label:SetPoint("LEFT", r.kind == "tick" and 28 or 6, 0)
+  if r.kind == "note" then
+    if row.label.SetTextColor then row.label:SetTextColor(0.75, 0.72, 0.65) end
+    return 26
+  end
+  if row.label.SetTextColor then row.label:SetTextColor(1, 1, 1) end
   if r.kind == "tick" then
     row.check:SetChecked(S.Get(r.key) and true or false)
     row.check:SetScript("OnClick", function(self)
@@ -320,11 +354,11 @@ local function fillRow(row, r)
     row.slider:Show() row.numText:Show() row.prev:Show() row.next:Show()
     return 26
   end
-  -- cycle or colour
-  if r.kind == "col" then
+  -- cycle, colour or icon
+  if r.kind == "col" or r.kind == "icon" then
     row.pick:ClearAllPoints()
     row.pick:SetPoint("RIGHT", -2, 0)
-    row.pick:SetScript("OnClick", function() pickColour(r.key) end)
+    row.pick:SetScript("OnClick", function() if r.kind == "icon" then S.OpenIconPicker(r) else pickColour(r.key) end end)
     row.pick:Show()
     row.next:SetPoint("RIGHT", row.pick, "LEFT", -2, 0)
   else
@@ -334,8 +368,19 @@ local function fillRow(row, r)
   row.value:SetText(valueText(r))
   row.prev:SetPoint("RIGHT", row.value, "LEFT", -4, 0)
   row.prev:Show() row.next:Show() row.value:Show()
-  if r.kind == "col" then
+  if r.kind == "icon" then
+    local ic = S.KindIcon(r.ik)
+    row.swatch:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    if ic then row.swatch:SetTexture(ic) else row.swatch:SetColorTexture(0, 0, 0, 0.6) end
+    row.swatchBox:SetSize(22, 22)
+    row.swatchBox:ClearAllPoints()
+    row.swatchBox:SetPoint("RIGHT", row.prev, "LEFT", -6, 0)
+    row.swatchBox:SetScript("OnClick", function() S.OpenIconPicker(r) end)
+    row.swatchBox:Show()
+  elseif r.kind == "col" then
     local c = colourOf(r)
+    row.swatch:SetTexCoord(0, 1, 0, 1)
+    row.swatchBox:SetSize(18, 18)
     row.swatch:SetColorTexture(c[1], c[2], c[3], 1)
     row.swatchBox:ClearAllPoints()
     row.swatchBox:SetPoint("RIGHT", row.prev, "LEFT", -6, 0)
@@ -393,8 +438,10 @@ function S.UpdatePreview()
   local c = sampleColour(smp[1], smp[2])
   S.SetCol(p, c)
   p.name:SetText(smp[2])
-  local showIcon = S.IconPos() and smp[3] ~= nil
-  if showIcon then p.icon:SetTexture(smp[3]) end
+  local ic = smp[3]
+  if smp[1] == "shot" then ic = S.ShotIcon() elseif smp[1] == "melee" then ic = S.MeleeIcon() end
+  local showIcon = S.IconPos() and ic ~= nil
+  if showIcon then p.icon:SetTexture(ic) end
   p.icon:SetShown(showIcon and true or false)
   S.Inset(p, showIcon and true or false)
   p:Show()
@@ -427,6 +474,110 @@ local function previewTick(self, elapsed)
   local mel = smp[1] == "melee" or smp[1] == "queue"
   p.oh:SetShown(mel and S.Get("offHand") and S.Get("melee") and true or false)
   p.oh:SetValue((v * 1.3) % 1)
+end
+
+---------------------------------------------------------------------------
+-- the icon picker: the addon's own icons, weapon icons of the game, then every icon the macro window has
+---------------------------------------------------------------------------
+local QUICK = { "Sword_04", "Sword_39", "Sword_27", "Axe_09", "Axe_10", "Mace_01", "Hammer_16", "Weapon_ShortBlade_05",
+  "Spear_04", "Staff_08", "Weapon_Bow_07", "Weapon_Rifle_01", "Weapon_Crossbow_01", "Wand_01", "ThrowingKnife_04",
+  "Shield_06" }
+local QUICK_AB = { "Ability_DualWield", "Ability_MeleeDamage", "Ability_Warrior_Cleave", "Ability_Marksmanship",
+  "Ability_ShootWand", "Ability_Warrior_Riposte", "Ability_Parry", "Ability_Warrior_Charge" }
+local PCOLS, PROWS, PSIZE = 8, 6, 38
+local picker
+local function iconList()
+  if picker.all then return picker.all end
+  local t = {}
+  for _, k in ipairs(S.ICON_KINDS) do t[#t + 1] = S.ICONDIR .. k[1] end
+  for _, n in ipairs(QUICK) do t[#t + 1] = "Interface\\Icons\\INV_" .. n end
+  for _, n in ipairs(QUICK_AB) do t[#t + 1] = "Interface\\Icons\\" .. n end
+  for _, fname in ipairs({ "GetMacroIcons", "GetMacroItemIcons" }) do
+    local fn = _G[fname]
+    if type(fn) == "function" then
+      local got = {}
+      pcall(fn, got)
+      for _, v in ipairs(got) do
+        if type(v) == "string" and not v:find("\\") then v = "Interface\\Icons\\" .. v end
+        if v ~= nil then t[#t + 1] = v end
+      end
+    end
+  end
+  picker.all = t
+  return t
+end
+local function fillPicker()
+  local list = iconList()
+  local per = PCOLS * PROWS
+  local pages = math.max(1, math.ceil(#list / per))
+  picker.page = math.max(1, math.min(pages, picker.page or 1))
+  for i, b in ipairs(picker.btns) do
+    local v = list[(picker.page - 1) * per + i]
+    b.value = v
+    if v ~= nil then b.tex:SetTexture(v) b:Show() else b:Hide() end
+  end
+  picker.pageText:SetText(("%d / %d"):format(picker.page, pages))
+  picker.title:SetText("Pick an icon: " .. (picker.row and picker.row.label or ""))
+end
+function S.OpenIconPicker(r)
+  if not picker then
+    picker = CreateFrame("Frame", "SwingCastForeverIconPicker", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    picker:SetSize(PCOLS * (PSIZE + 4) + 28, PROWS * (PSIZE + 4) + 96)
+    picker:SetFrameStrata("DIALOG")
+    picker:SetToplevel(true)
+    picker:EnableMouse(true)
+    picker:SetMovable(true)
+    picker:SetClampedToScreen(true)
+    picker:RegisterForDrag("LeftButton")
+    picker:SetScript("OnDragStart", picker.StartMoving)
+    picker:SetScript("OnDragStop", picker.StopMovingOrSizing)
+    bevel(picker, 14)
+    tinsert(UISpecialFrames, "SwingCastForeverIconPicker")
+    picker.title = picker:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    picker.title:SetPoint("TOPLEFT", 14, -14)
+    local close = CreateFrame("Button", nil, picker, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", -3, -3)
+    picker.btns = {}
+    for i = 1, PCOLS * PROWS do
+      local b = CreateFrame("Button", nil, picker)
+      b:SetSize(PSIZE, PSIZE)
+      b:SetPoint("TOPLEFT", 14 + ((i - 1) % PCOLS) * (PSIZE + 4), -40 - math.floor((i - 1) / PCOLS) * (PSIZE + 4))
+      b.tex = b:CreateTexture(nil, "ARTWORK")
+      b.tex:SetAllPoints()
+      b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+      b.hl:SetAllPoints()
+      b.hl:SetColorTexture(1, 0.85, 0.5, 0.3)
+      b:SetScript("OnClick", function(self)
+        if self.value == nil or not picker.row then return end
+        S.DB()[picker.row.key] = self.value
+        picker:Hide()
+        changed()
+      end)
+      picker.btns[i] = b
+    end
+    picker.prevB = smallButton(picker, "<", 28, 22)
+    picker.prevB:SetPoint("BOTTOMLEFT", 14, 14)
+    picker.prevB:SetScript("OnClick", function() picker.page = (picker.page or 1) - 1 fillPicker() end)
+    picker.nextB = smallButton(picker, ">", 28, 22)
+    picker.nextB:SetPoint("LEFT", picker.prevB, "RIGHT", 70, 0)
+    picker.nextB:SetScript("OnClick", function() picker.page = (picker.page or 1) + 1 fillPicker() end)
+    picker.pageText = picker:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    picker.pageText:SetPoint("LEFT", picker.prevB, "RIGHT", 4, 0)
+    picker.pageText:SetWidth(62)
+    picker.pageText:SetJustifyH("CENTER")
+    picker:EnableMouseWheel(true)
+    picker:SetScript("OnMouseWheel", function(_, d) picker.page = (picker.page or 1) - d fillPicker() end)
+    local hint = picker:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("BOTTOMRIGHT", -14, 18)
+    hint:SetText("Mouse wheel: more icons")
+  end
+  picker.row = r
+  picker.page = 1
+  picker:ClearAllPoints()
+  if win and win:IsShown() then picker:SetPoint("TOPLEFT", win, "TOPRIGHT", 6, 0) else picker:SetPoint("CENTER") end
+  picker:Show()
+  fillPicker()
 end
 
 ---------------------------------------------------------------------------
@@ -542,6 +693,7 @@ local function makeWindow()
     end
   end)
   win:SetScript("OnHide", function()
+    if picker then picker:Hide() end
     if S.unlocked then S.SetUnlocked(false) end
     if S.gridOn then S.ToggleGrid() end
   end)

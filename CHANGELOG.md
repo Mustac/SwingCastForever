@@ -1,5 +1,12 @@
 # Swing & Cast Forever
 
+## 1.0.5
+
+- Swings and shots get an icon, picked by what you hold: one-hand, two-hand, dual wield, wand, bow, gun, crossbow or thrown. It changes when you swap weapons.
+- A queued Heroic Strike, Cleave, Maul or Raptor Strike shows its own icon.
+- New Icons tab: for each weapon kind use Swing & Cast's own icon, your weapon's icon, none, or pick any icon of the game.
+- New addon icon in the AddOns list.
+
 ## 1.0.4
 
 First public release.

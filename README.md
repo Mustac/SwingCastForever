@@ -1,5 +1,7 @@
 # Swing & Cast Forever
 
+<img src="screenshots/logo.png" width="360" alt="Swing & Cast Forever">
+
 **One bar for everything you do.** Casts, channels, wand and ranged shots, and melee swings, all on the same bar. Made for **WoW Forever**.
 
 ![Swing & Cast Forever](screenshots/bar.png)
@@ -22,6 +24,7 @@ Type **/scf** to open the settings.
 - **Latency zone**: a red part at the end of a cast shows your lag, so you can start the next cast there.
 - **GCD spark**: a spark runs along the bar during the global cooldown.
 - **Off-hand line**: with two weapons, a thin line along the bottom shows your off-hand swing.
+- **Weapon icons**: swings and shots get an icon too, picked by what you hold: one-hand, two-hand, dual wield, wand, bow, gun, crossbow or thrown. It changes when you swap weapons.
 - It hides Blizzard's cast bar and the game's own swing timer while it's on, so you don't see two. Turn it off and they come back.
 
 ## Make it look the way you like
@@ -30,6 +33,7 @@ Type **/scf** to open the settings.
 - **16 fills**, **7 shines** (gloss, glass, wet look, top light, chrome band and more) and **46 patterns** (leather, marble, brushed metal, carbon, scan lines, stars, lava ...).
 - **12 edges**: bronze bevel, pixel lines, double line, rounded, gold frame, soft shadow, glow, and neon that glows in the colour of what you're casting.
 - Size, inner shadow, background, font, text and spell icon placement.
+- **Icons tab**: for each weapon kind use Swing & Cast's own icon, your weapon's icon, none, or pick any icon of the game.
 - A **live preview** in the settings window shows your bar as you change it.
 
 ![Settings](screenshots/settings.png)

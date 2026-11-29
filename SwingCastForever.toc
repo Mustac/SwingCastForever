@@ -3,8 +3,9 @@
 ## Notes: One bar for everything you do: casts, channels, wand and ranged shots, and melee swings (the game's real swing). /scf
 ## Author: Marijan
 ## X-Curse-Project-ID: 1840005
-## Version: 1.0.4
+## Version: 1.0.5
 ## SavedVariables: SwingCastForeverDB
+## IconTexture: Interface\AddOns\SwingCastForever\Icon
 
 Bar.lua
 Options.lua
