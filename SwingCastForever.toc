@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: |cffffd100Swing & Cast Forever|r
+## Notes: One bar for everything you do: casts, channels, wand and ranged shots, and melee swings (the game's real swing). /scf
+## Author: Marijan
+## Version: 1.0.4
+## SavedVariables: SwingCastForeverDB
+
+Bar.lua
+Options.lua
