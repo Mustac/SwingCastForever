@@ -4,6 +4,10 @@
 
 ![Swing & Cast Forever](screenshots/bar.png)
 
+![Swing & Cast Forever in a fight](screenshots/demo.webp)
+
+[Watch the video](screenshots/demo.mp4)
+
 Only one of these happens at a time, so why have three bars? When you cast, the bar shows your cast. When the cast ends, your next shot or melee swing comes right back on it. Swings and shots come from the game's own swing event, so the bar follows your real weapon speed, haste and all.
 
 Type **/scf** to open the settings.
@@ -23,7 +27,7 @@ Type **/scf** to open the settings.
 ## Make it look the way you like
 
 - **12 ready-made styles** in one click: Halo, Glass, Modern flat, Neon, Chrome, Dark steel, Candy, Minimal, Floating, Classic, Royal and Arcane.
-- **16 fills**, **8 shines** (gloss, glass, wet look, top light, chrome band and more) and **46 patterns** (leather, marble, brushed metal, carbon, scan lines, stars, lava ...).
+- **16 fills**, **7 shines** (gloss, glass, wet look, top light, chrome band and more) and **46 patterns** (leather, marble, brushed metal, carbon, scan lines, stars, lava ...).
 - **12 edges**: bronze bevel, pixel lines, double line, rounded, gold frame, soft shadow, glow, and neon that glows in the colour of what you're casting.
 - Size, inner shadow, background, font, text and spell icon placement.
 - A **live preview** in the settings window shows your bar as you change it.
