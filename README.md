@@ -1,7 +1,5 @@
 # Swing & Cast Forever
 
-<img src="screenshots/logo.png" width="360" alt="Swing & Cast Forever">
-
 **One bar for everything you do.** Casts, channels, wand and ranged shots, and melee swings, all on the same bar. Made for **WoW Forever**.
 
 ![Swing & Cast Forever](screenshots/bar.png)
